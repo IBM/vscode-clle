@@ -118,7 +118,7 @@ export async function getFileDefinition(objectName: string, library = `*LIBL`): 
       command: `QSYS/DSPFFD FILE(${library}/${objectName}) OUTPUT(*OUTFILE) OUTFILE(${fullPath})`,
       environment: `ile`,
       throughSQL: true
-    } as any);
+    });
     const resultCode = outfileRes.code || 0;
     if (resultCode === 0) {
       const data = await connection.runSQL(`SELECT * FROM ${tempLib}.${randomFile}`);
