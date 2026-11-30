@@ -85,19 +85,22 @@ export async function resolveCommand(object: string): Promise<string | undefined
   if (connection) {
     // Search library list for libraries with specified command
     const result = await connection.runSQL(/* sql */`
-      SELECT
-        C.COMMAND_LIBRARY
-      FROM QSYS2.COMMAND_INFO C
-      JOIN QSYS2.LIBRARY_LIST_INFO L
-        ON L.SYSTEM_SCHEMA_NAME = C.COMMAND_LIBRARY
-      WHERE C.COMMAND_NAME = '${object}'
-      ORDER BY L.ORDINAL_POSITION
-      FETCH FIRST 1 ROW ONLY
+      SELECT OBJNAME,
+        OBJLIB, OBJTYPE,
+        LL.ORDINAL_POSITION
+      FROM TABLE(QSYS2.OBJECT_STATISTICS('*LIBL', 'CMD', '${object}')) OL,
+        LATERAL (
+            SELECT *
+            FROM QSYS2.LIBRARY_LIST_INFO LL
+            WHERE LL.SCHEMA_NAME = OL.OBJLIB
+        ) LL
+      ORDER BY LL.ORDINAL_POSITION
+      LIMIT 1
 		`);
 
     // Return first library found
     if (result.length > 0) {
-      return String(result[0].COMMAND_LIBRARY);
+      return String(result[0].OBJLIB);
     }
   }
 }
@@ -118,7 +121,7 @@ export async function getFileDefinition(objectName: string, library = `*LIBL`): 
       command: `QSYS/DSPFFD FILE(${library}/${objectName}) OUTPUT(*OUTFILE) OUTFILE(${fullPath})`,
       environment: `ile`,
       throughSQL: true
-    });
+    } as any);
     const resultCode = outfileRes.code || 0;
     if (resultCode === 0) {
       const data = await connection.runSQL(`SELECT * FROM ${tempLib}.${randomFile}`);
